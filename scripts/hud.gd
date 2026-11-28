@@ -44,19 +44,37 @@ class AbilityButton extends Control:
 	var hud
 	var idx := 0
 	var ab: Dictionary = {}
+	var btn_size := 84.0
+	var held := false
+	var touch_idx := -1
 
 	func _ready() -> void:
-		custom_minimum_size = Vector2(84, 84)
+		custom_minimum_size = Vector2(btn_size, btn_size)
+		size_flags_vertical = Control.SIZE_SHRINK_END
 		mouse_filter = Control.MOUSE_FILTER_STOP
 
 	func _gui_input(e: InputEvent) -> void:
-		var touch := DisplayServer.is_touchscreen_available()
-		if (not touch and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) \
-				or (touch and e is InputEventScreenTouch and e.pressed):
-			hud.world.player.use_ability(idx)
+		if GameData.is_touch():
+			if e is InputEventScreenTouch:
+				if e.pressed:
+					touch_idx = e.index
+					held = true
+					hud.world.player.use_ability(idx)
+				elif e.index == touch_idx:
+					held = false
+					touch_idx = -1
+				accept_event()
+		elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+			held = e.pressed
+			if e.pressed:
+				hud.world.player.use_ability(idx)
 			accept_event()
 
 	func _process(_d: float) -> void:
+		# удержание кнопки атаки = непрерывная атака
+		var p = hud.world.player
+		if held and idx == 0 and p != null and p.cls != "necro" and not get_tree().paused:
+			p.use_ability(0)
 		queue_redraw()
 
 	func _draw() -> void:
@@ -107,16 +125,17 @@ class AbilityButton extends Control:
 			var f := ThemeDB.fallback_font
 			draw_string_outline(f, Vector2(0, size.y - 2), str(ab["mana"]), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 2, 14, 4, Color.BLACK)
 			draw_string(f, Vector2(0, size.y - 2), str(ab["mana"]), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 2, 14, Color(0.5, 0.75, 1.0))
-		var fk := ThemeDB.fallback_font
-		draw_circle(Vector2(12, 12), 11.0, Color(0, 0, 0, 0.75))
-		draw_string(fk, Vector2(1, 18), str(idx + 1), HORIZONTAL_ALIGNMENT_CENTER, 22, 15, Color.WHITE)
+		if not GameData.is_touch():
+			var fk := ThemeDB.fallback_font
+			draw_circle(Vector2(12, 12), 11.0, Color(0, 0, 0, 0.75))
+			draw_string(fk, Vector2(1, 18), str(idx + 1), HORIZONTAL_ALIGNMENT_CENTER, 22, 15, Color.WHITE)
 
 
 class Joystick extends Control:
 	var hud
 	var touch_idx := -1
 	var knob := Vector2.ZERO
-	var rad := 70.0
+	var rad := 95.0
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
@@ -147,8 +166,8 @@ class Joystick extends Control:
 		var c := size * 0.5
 		draw_circle(c, rad + 10.0, Color(1, 1, 1, 0.12))
 		draw_arc(c, rad + 10.0, 0, TAU, 40, Color(1, 0.7, 0.95, 0.6), 3.0)
-		draw_circle(c + knob, 32.0, Color(1, 0.6, 0.9, 0.55))
-		draw_arc(c + knob, 32.0, 0, TAU, 30, Color(1, 1, 1, 0.8), 3.0)
+		draw_circle(c + knob, 44.0, Color(1, 0.6, 0.9, 0.55))
+		draw_arc(c + knob, 44.0, 0, TAU, 30, Color(1, 1, 1, 0.8), 3.0)
 
 
 func _ready() -> void:
@@ -198,13 +217,17 @@ func _ready() -> void:
 	maze_lbl = UiTheme.label("", 18)
 	maze_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	tr.add_child(maze_lbl)
+	var touch := GameData.is_touch()
 	var pb := UiTheme.button("II", _toggle_pause)
 	pb.anchor_left = 1.0
 	pb.anchor_right = 1.0
-	pb.offset_left = -72
+	pb.offset_left = -96 if touch else -72
 	pb.offset_right = -12
 	pb.offset_top = 12
-	pb.offset_bottom = 64
+	pb.offset_bottom = 96 if touch else 64
+	if touch:
+		pb.add_theme_font_size_override("font_size", 34)
+		tr.offset_right = -108
 	root.add_child(pb)
 
 	# босс
@@ -236,35 +259,44 @@ func _ready() -> void:
 	msg_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(msg_lbl)
 
-	# кнопки способностей
+	# кнопки способностей (на телефоне — крупные, атака самая большая и в углу)
 	var n: int = p.abilities.size()
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 10)
+	hb.add_theme_constant_override("separation", 14 if touch else 10)
+	hb.alignment = BoxContainer.ALIGNMENT_END
 	hb.anchor_left = 1.0
 	hb.anchor_right = 1.0
 	hb.anchor_top = 1.0
 	hb.anchor_bottom = 1.0
-	hb.offset_left = -(n * 94) - 16
-	hb.offset_right = -16
-	hb.offset_top = -104
-	hb.offset_bottom = -16
+	hb.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	hb.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hb.offset_right = -24 if touch else -16
+	hb.offset_bottom = -24 if touch else -16
 	root.add_child(hb)
+	var order: Array = []
 	for i in n:
+		order.append(i)
+	if touch:
+		order.remove_at(0)
+		order.append(0)
+	for i in order:
 		var b := AbilityButton.new()
 		b.hud = self
 		b.idx = i
 		b.ab = p.abilities[i]
+		if touch:
+			b.btn_size = 150.0 if i == 0 else 112.0
 		hb.add_child(b)
 
 	# подсказка по управлению / джойстик
-	if DisplayServer.is_touchscreen_available():
+	if touch:
 		joystick = Joystick.new()
 		joystick.hud = self
 		joystick.anchor_top = 1.0
 		joystick.anchor_bottom = 1.0
 		joystick.offset_left = 30
-		joystick.offset_right = 230
-		joystick.offset_top = -230
+		joystick.offset_right = 330
+		joystick.offset_top = -330
 		joystick.offset_bottom = -30
 		root.add_child(joystick)
 	else:
@@ -319,6 +351,15 @@ func _build_chest() -> void:
 	chest_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	chest_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	chest_panel.add_child(chest_lbl)
+
+
+func _notification(what: int) -> void:
+	# кнопка «Назад» на Android ставит игру на паузу
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and world != null and not world.finished:
+		if world.player != null and world.player.select_mode:
+			world.player.cancel_select()
+		elif not get_tree().paused:
+			_toggle_pause()
 
 
 func show_message(text: String, dur: float = 2.0) -> void:

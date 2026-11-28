@@ -12,6 +12,7 @@ var run_coins := 0
 
 func _ready() -> void:
 	randomize()
+	get_tree().set_quit_on_go_back(false)
 	ui_layer = CanvasLayer.new()
 	ui_layer.layer = 20
 	add_child(ui_layer)
@@ -22,6 +23,15 @@ func _ready() -> void:
 		_start_world()
 		return
 	show_main_menu()
+
+
+func _notification(what: int) -> void:
+	# кнопка «Назад» на Android в меню: на главный экран, с главного — выход
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and world == null and ui != null:
+		if ui.has_meta("main_menu"):
+			get_tree().quit()
+		else:
+			show_main_menu()
 
 
 func _new_screen(with_bg: bool = true) -> Control:
@@ -61,6 +71,7 @@ func _preview(cls: String, w: float, h: float, skin_idx: int = -1) -> HeroPrevie
 
 func show_main_menu() -> void:
 	var s := _new_screen()
+	s.set_meta("main_menu", true)
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_theme_constant_override("separation", 12)

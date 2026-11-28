@@ -40,6 +40,11 @@ func _setup_input() -> void:
 	_add_key("cancel", [KEY_ESCAPE, KEY_P])
 
 
+## Сенсорный интерфейс: на телефоне/планшете, или принудительно флагом --touch-ui
+func is_touch() -> bool:
+	return DisplayServer.is_touchscreen_available() or OS.get_cmdline_user_args().has("--touch-ui")
+
+
 func get_level(cls: String = "") -> int:
 	if cls == "":
 		cls = current_class

@@ -33,6 +33,13 @@ static func make() -> Theme:
 	th.set_color("font_outline_color", "Button", Color(0.12, 0.0, 0.18))
 	th.set_constant("outline_size", "Button", 5)
 	th.set_font_size("font_size", "Button", 22)
+	if DisplayServer.is_touchscreen_available() or OS.get_cmdline_user_args().has("--touch-ui"):
+		# на телефоне — крупные кнопки, удобно нажимать пальцем
+		th.set_font_size("font_size", "Button", 26)
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBoxFlat = th.get_stylebox(st, "Button")
+			sb.content_margin_top = 18
+			sb.content_margin_bottom = 18
 	var p := _sb(Color(0.08, 0.06, 0.15, 0.9), Color(0.65, 0.4, 0.95, 0.85), 18, 2)
 	th.set_stylebox("panel", "PanelContainer", p)
 	th.set_stylebox("panel", "Panel", p)
